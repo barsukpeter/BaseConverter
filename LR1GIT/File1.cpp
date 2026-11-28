@@ -4,29 +4,9 @@
 #include <sstream>
 #include <limits>
 #include <windows.h>
+#include "fast_float/fast_float.h"
+#include <system_error>
 
-int digitValue(char c)
-{
-    if (c >= '0' && c <= '9') return c - '0';
-    if (c >= 'A' && c <= 'Z') return c - 'A' + 10;
-    if (c >= 'a' && c <= 'z') return c - 'a' + 10;
-    return -1;
-}
-
-bool toValue(const std::string& digits, int base, unsigned long long& value)
-{
-    value = 0;
-    for (char c : digits)
-    {
-        int d = digitValue(c);
-        if (d < 0 || d >= base)
-            return false;
-        if (value > (std::numeric_limits<unsigned long long>::max() - d) / base)
-            return false;
-        value = value * base + d;
-    }
-    return true;
-}
 
 std::string fromValue(unsigned long long value, int base)
 {
@@ -84,21 +64,18 @@ int main()
         return 1;
     }
 
-    for (char c : number)
-    {
-        int d = digitValue(c);
-        if (d < 0 || d >= fromBase)
-        {
-            std::cout << "Символ '" << c << "' недопустимий для основи "
-                << fromBase << "." << std::endl;
-            return 1;
-        }
-    }
-
     unsigned long long value = 0;
-    if (!toValue(number, fromBase, value))
-    {
+    const char* first = number.data();
+    const char* last = first + number.size();
+    auto res = fast_float::from_chars(first, last, value, fromBase);
+
+    if (res.ec == std::errc::result_out_of_range) {
         std::cout << "Число занадто велике для обробки." << std::endl;
+        return 1;
+    }
+    if (res.ec == std::errc::invalid_argument || res.ptr != last) {
+        char badChar = (res.ptr != last) ? *res.ptr : number.front();
+        std::cout << "Символ '" << badChar << "' недопустимий для основи " << fromBase << "." << std::endl;
         return 1;
     }
 

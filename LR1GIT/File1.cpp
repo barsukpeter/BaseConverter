@@ -1,23 +1,28 @@
 ﻿#define NOMINMAX
 #include <iostream>
 #include <string>
+#include <algorithm>
 #include <sstream>
 #include <limits>
 #include <windows.h>
 #include "fast_float/fast_float.h"
 #include <system_error>
 
-
-std::string fromValue(unsigned long long value, int base)
-{
-    if (value == 0) return "0";
-    const char* digits = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ";
-    std::string result;
-    while (value > 0)
-    {
-        result.insert(result.begin(), digits[value % base]);
-        value /= base;
+std::string toBase36(long long value, int base) {
+    if (base < 2 || base > 36) {
+        return "";
     }
+    if (value == 0) {
+        return "0";
+    }
+    const std::string digits = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+    long long n = value;
+    std::string result;
+    while (n > 0) {
+        result.push_back(digits[static_cast<size_t>(n % base)]);
+        n /= base;
+    }
+    std::reverse(result.begin(), result.end());
     return result;
 }
 
@@ -64,7 +69,7 @@ int main()
         return 1;
     }
 
-    unsigned long long value = 0;
+    long long value = 0;
     const char* first = number.data();
     const char* last = first + number.size();
     auto res = fast_float::from_chars(first, last, value, fromBase);
@@ -79,6 +84,6 @@ int main()
         return 1;
     }
 
-    std::cout << fromValue(value, toBase) << std::endl;
+    std::cout << toBase36(value, toBase) << std::endl;
     return 0;
 }

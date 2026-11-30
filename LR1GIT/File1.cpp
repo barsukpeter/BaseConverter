@@ -16,11 +16,17 @@ std::string toBase36(long long value, int base) {
         return "0";
     }
     const std::string digits = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ";
-    long long n = value;
+    bool isNegative = value < 0;
+    unsigned long long n = isNegative
+        ? static_cast<unsigned long long>(-(value + 1)) + 1ULL
+        : static_cast<unsigned long long>(value);
     std::string result;
     while (n > 0) {
         result.push_back(digits[static_cast<size_t>(n % base)]);
         n /= base;
+    }
+    if (isNegative) {
+        result.push_back('-');
     }
     std::reverse(result.begin(), result.end());
     return result;

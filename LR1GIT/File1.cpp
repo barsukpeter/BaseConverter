@@ -7,6 +7,7 @@
 #include <windows.h>
 #include "fast_float/fast_float.h"
 #include <system_error>
+#include <vector>
 
 std::string toBase36(long long value, int base) {
     if (base < 2 || base > 36) {
@@ -37,19 +38,11 @@ bool validBase(int base)
     return base >= 2 && base <= 36;
 }
 
-int main()
+std::string process(const std::string& line)
 {
-    SetConsoleCP(1251);
-    SetConsoleOutputCP(1251);
-    std::cout << "Введіть число, вихідну й цільову основу через пробіл: ";
-    std::string line;
-    std::getline(std::cin, line);
-
     if (line.empty())
     {
-        std::cout << "Не введено жодного значення. "
-            << "Очікується: число, вихідна й цільова основа." << std::endl;
-        return 1;
+        return "Не введено жодного значення. Очікується: число, вихідна й цільова основа.";
     }
 
     std::istringstream in(line);
@@ -57,22 +50,19 @@ int main()
     int fromBase = 0, toBase = 0;
     if (!(in >> number >> fromBase >> toBase) || (in >> extra))
     {
-        std::cout << "Потрібно рівно три значення: число та дві основи (цілі числа)." << std::endl;
-        return 1;
+        return "Потрібно рівно три значення: число та дві основи (цілі числа).";
     }
 
     if (!validBase(fromBase))
     {
-        std::cout << "Вихідна основа " << fromBase
-            << " недопустима: потрібно ціле число від 2 до 36." << std::endl;
-        return 1;
+        return "Вихідна основа " + std::to_string(fromBase)
+            + " недопустима: потрібно ціле число від 2 до 36.";
     }
 
     if (!validBase(toBase))
     {
-        std::cout << "Цільова основа " << toBase
-            << " недопустима: потрібно ціле число від 2 до 36." << std::endl;
-        return 1;
+        return "Цільова основа " + std::to_string(toBase)
+            + " недопустима: потрібно ціле число від 2 до 36.";
     }
 
     long long value = 0;
@@ -81,15 +71,63 @@ int main()
     auto res = fast_float::from_chars(first, last, value, fromBase);
 
     if (res.ec == std::errc::result_out_of_range) {
-        std::cout << "Число занадто велике для обробки." << std::endl;
-        return 1;
+        return "Число занадто велике для обробки.";
     }
     if (res.ec == std::errc::invalid_argument || res.ptr != last) {
         char badChar = (res.ptr != last) ? *res.ptr : number.front();
-        std::cout << "Символ '" << badChar << "' недопустимий для основи " << fromBase << "." << std::endl;
-        return 1;
+        return std::string("Символ '") + badChar + "' недопустимий для основи " + std::to_string(fromBase) + ".";
     }
 
-    std::cout << toBase36(value, toBase) << std::endl;
+    return toBase36(value, toBase);
+}
+
+struct TestCase {
+    std::string input;
+    std::string expected;
+};
+
+int runTests()
+{
+    std::vector<TestCase> cases = {
+        { "0 10 16",    "0" },
+        { "10 10 1",    "Цільова основа 1 недопустима: потрібно ціле число від 2 до 36." },
+        { "10 10 37",   "Цільова основа 37 недопустима: потрібно ціле число від 2 до 36." },
+        { "12G 16 10",  "Символ 'G' недопустимий для основи 16." },
+        { "255 10 16",  "FF" },
+        { "",           "Не введено жодного значення. Очікується: число, вихідна й цільова основа." },
+        { "-255 10 36", "-73" },
+        { "10 2",       "Потрібно рівно три значення: число та дві основи (цілі числа)." }
+    };
+
+    int passed = 0;
+    for (const TestCase& c : cases) {
+        std::string actual = process(c.input);
+        bool ok = (actual == c.expected);
+        if (ok) passed++;
+
+        std::cout << (ok ? "[ЗБІГ]    " : "[ПОМИЛКА] ")
+            << "вхід: «" << c.input << "»\n"
+            << "          очікується: «" << c.expected << "»\n"
+            << "          фактично:   «" << actual << "»\n";
+    }
+
+    std::cout << "\nПройшло " << passed << " з " << cases.size() << std::endl;
+    return static_cast<int>(cases.size()) - passed;
+}
+
+int main(int argc, char* argv[])
+{
+    SetConsoleCP(1251);
+    SetConsoleOutputCP(1251);
+
+    if (argc > 1 && std::string(argv[1]) == "--test") {
+        return runTests();
+    }
+
+    std::cout << "Введіть число, вихідну й цільову основу через пробіл: ";
+    std::string line;
+    std::getline(std::cin, line);
+
+    std::cout << process(line) << std::endl;
     return 0;
 }
